@@ -445,7 +445,7 @@ mod build_enrollment_tests {
             Some(if selected { "true" } else { "false" })
         );
         // The pinned Tauri version intentionally drops bundle-only settings.
-        let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        let context = crate::app_context();
         assert_eq!(
             context.config().bundle.create_updater_artifacts,
             tauri::utils::config::Updater::Bool(false)

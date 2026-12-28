@@ -58,6 +58,12 @@ pub fn shell_csp(origin: &str, dev: bool) -> String {
     format!("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost{dev_connect}; frame-src {origin}; object-src 'none'; base-uri 'none'; form-action 'none'")
 }
 
+// Each caller gets a fresh context. A single macro expansion keeps the macOS
+// debug build from defining the embedded Info.plist symbol more than once.
+fn app_context() -> tauri::Context<tauri::Wry> {
+    tauri::generate_context!()
+}
+
 pub fn run() {
     if std::env::args_os().any(|argument| argument == "--storage-transition-ui") {
         storage_transition_window::run();
@@ -74,7 +80,7 @@ pub fn run() {
             eprintln!("Local document server stopped: {error}");
         }
     });
-    let mut context = tauri::generate_context!();
+    let mut context = app_context();
     context.config_mut().app.security.csp = Some(Csp::Policy(shell_csp(&core.origin, false)));
     context.config_mut().app.security.dev_csp = Some(Csp::Policy(shell_csp(&core.origin, true)));
     let profile_runtime = startup_profile::Runtime::configured(&context.config().identifier)
