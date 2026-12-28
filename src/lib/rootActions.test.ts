@@ -96,7 +96,8 @@ test("empty root and stopped controllers do not dispatch; stale results cannot r
   );
   const action = controller.performRootAction("copyPath");
   select({ ...snapshot, workspaceId: "other", viewId: "other-view", rootPath: "/other" });
-  await controller.choose();
+  await controller.refresh();
+  expect(controller.getSnapshot().snapshot.workspaceId).toBe("other");
   resolve();
   await action;
   expect(controller.getSnapshot().actionMessage).toBeNull();

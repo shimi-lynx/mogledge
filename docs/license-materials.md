@@ -144,7 +144,7 @@ Targets: W = Windows x64, A = Mac ARM, I = Mac Intel. Roles describe the union o
 | objc2-service-management@0.3.2    | A, I    | runtime        | Apache-2.0 text; SDK review pending  | Blocked   |
 | objc2-web-kit@0.3.2               | A, I    | runtime        | Apache-2.0 text; SDK review pending  | Blocked   |
 | objc2@0.6.4                       | A, I    | build, runtime | MIT terms; notice/SDK review pending | Blocked   |
-| rustix@1.1.5                      | A, I    | runtime        | Apache-2.0 WITH LLVM-exception       | Collected |
+| rustix@1.1.6                      | A, I    | runtime        | Apache-2.0 WITH LLVM-exception       | Collected |
 | same-file@1.0.6                   | W, A, I | build, runtime | Unlicense                            | Collected |
 | selectors@0.38.0                  | W, A, I | build, runtime | MPL-2.0                              | Collected |
 | serde_urlencoded@0.7.1            | W, A, I | runtime        | MIT                                  | Collected |
