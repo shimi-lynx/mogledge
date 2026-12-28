@@ -10,6 +10,10 @@ fn fixture() -> (tempfile::TempDir, Arc<Core>, Snapshot, PathBuf) {
     fs::write(root.join("日本語 & folder/.hidden"), "hidden").unwrap();
     fs::write(root.join("日本語 & folder/resource.json"), "asset").unwrap();
     let core = Core::new(19310);
+    core.document_state
+        .set(crate::document_state::DocumentState::new(tmp.path().join("state")).unwrap())
+        .ok()
+        .unwrap();
     let snapshot = core.select(&root, false).unwrap();
     core.watcher.lock().unwrap().take();
     (tmp, core, snapshot, root)
@@ -110,10 +114,6 @@ fn trash_failure_preserves_snapshot_tabs_grants_and_source() {
 #[test]
 fn trash_folder_revokes_descendants_retains_other_grants_and_saved_input() {
     let (tmp, core, snapshot, root) = fixture();
-    core.document_state
-        .set(crate::document_state::DocumentState::new(tmp.path().join("state")).unwrap())
-        .ok()
-        .unwrap();
     let workspace = snapshot.workspace_id.as_ref().unwrap();
     let grant = |path| {
         let tab = core.create_tab(workspace, &snapshot.view_id, path).unwrap();

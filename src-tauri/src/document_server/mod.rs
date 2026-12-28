@@ -491,15 +491,19 @@ mod tests {
 
     #[tokio::test]
     async fn assets_pressure_does_not_consume_storage_post_admission() {
-        let (_root, core, workspace, tab, _path) = assets_fixture();
+        let (root, core, _, _, _) = assets_fixture();
         let state = tempfile::tempdir().unwrap();
         assert!(core
             .document_state
             .set(crate::document_state::DocumentState::new(state.path().to_owned()).unwrap())
             .is_ok());
-        let url = core
-            .open(&workspace, &core.snapshot().view_id, &tab, 2)
+        // Root selection captures storage availability for its grants.
+        let snapshot = core.select(root.path(), false).unwrap();
+        let workspace = snapshot.workspace_id.unwrap();
+        let tab = core
+            .create_tab(&workspace, &snapshot.view_id, "index.html")
             .unwrap();
+        let url = core.open(&workspace, &snapshot.view_id, &tab, 1).unwrap();
         let path = url.strip_prefix(&core.origin).unwrap();
         let endpoint = format!("{}/{}", path.rsplit_once('/').unwrap().0, storage::ENDPOINT);
         let held: Vec<_> = (0..admission::MAX_READS)

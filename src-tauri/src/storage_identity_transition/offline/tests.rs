@@ -373,13 +373,13 @@ impl Fixture {
     // authenticated state API and actual database format/guards are unchanged.
     #[cfg(not(target_os = "macos"))]
     fn synthetic_runtime(&self) -> (Arc<Core>, String) {
-        let core = Core::new(19979);
-        let snapshot = core.select(&self.root, false).unwrap();
-        core.watcher.lock().unwrap().take();
+        let core = Core::new_with_storage_identity_policy(19979, true);
         core.document_state
             .set(DocumentState::new(self.profile.join("document-state")).unwrap())
             .ok()
             .unwrap();
+        let snapshot = core.select(&self.root, false).unwrap();
+        core.watcher.lock().unwrap().take();
         let workspace = snapshot.workspace_id.unwrap();
         let tab = core
             .create_tab(&workspace, &snapshot.view_id, "current.html")
@@ -700,6 +700,16 @@ fn default_startup_and_reselection_preserve_migrated_profile_and_preferences() {
         .ok()
         .unwrap();
     core.restore().unwrap();
+    assert!(core.snapshot().workspace_id.is_none());
+    assert!(core.snapshot().startup_recovery.is_none());
+    // Explicit recovery must still refuse a mismatched storage scheme.
+    {
+        let saved =
+            crate::root_recovery::SavedRoot::parse(&serde_json::from_slice(&old_settings).unwrap())
+                .unwrap();
+        let _gate = core.gate.lock().unwrap();
+        core.restore_root_locked(saved);
+    }
     assert_eq!(
         core.snapshot().startup_recovery.unwrap().reason,
         crate::root_recovery::RecoveryReason::StorageIdentityConfirmationRequired

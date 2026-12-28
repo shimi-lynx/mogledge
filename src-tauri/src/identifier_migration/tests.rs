@@ -334,11 +334,6 @@ impl Fixture {
     }
     fn seed(&self) {
         fs::create_dir_all(self.locations.old_config.join("tree-order")).unwrap();
-        fs::write(
-            self.locations.old_config.join("settings.json"),
-            serde_json::to_vec(&json!({"knowledgeRoot":self.knowledge})).unwrap(),
-        )
-        .unwrap();
         let core = Core::new(19074);
         assert!(core
             .settings_path
@@ -359,6 +354,13 @@ impl Fixture {
             .document_state
             .set(DocumentState::new(self.locations.old_local.join("document-state")).unwrap())
             .is_ok());
+        // Create the database before registering the root. A shared profile
+        // with saved settings and no database must fail closed.
+        fs::write(
+            self.locations.old_config.join("settings.json"),
+            serde_json::to_vec(&json!({"knowledgeRoot":self.knowledge})).unwrap(),
+        )
+        .unwrap();
         core.select(&self.knowledge, false).unwrap();
         core.watcher.lock().unwrap().take();
         let token = token(&core);
@@ -446,15 +448,25 @@ fn restore_with_explicit_legacy_selection(core: &std::sync::Arc<Core>) {
     )
     .unwrap();
     core.restore().unwrap();
+    // Unregistered settings stay detached at startup. Exercise the legacy
+    // recovery policy explicitly before the simulated user selection.
+    assert!(core.snapshot().workspace_id.is_none());
+    assert!(core.snapshot().startup_recovery.is_none());
+    {
+        let _gate = core.gate.lock().unwrap();
+        core.restore_root_locked(saved.clone());
+    }
     if saved.identity.is_none() {
         let snapshot = core.snapshot();
         assert!(snapshot.workspace_id.is_none());
         assert!(snapshot.nodes.is_empty());
         let recovery = snapshot.startup_recovery.unwrap();
-        assert_eq!(
-            recovery.reason,
+        let expected = if core.persistent_storage_identity {
+            crate::root_recovery::RecoveryReason::StorageIdentityConfirmationRequired
+        } else {
             crate::root_recovery::RecoveryReason::ConfirmationRequired
-        );
+        };
+        assert_eq!(recovery.reason, expected);
         assert!(!recovery.can_retry);
         assert_eq!(fs::read(settings_path).unwrap(), settings);
         // Legacy paths cannot silently reattach after migration. Model explicit
