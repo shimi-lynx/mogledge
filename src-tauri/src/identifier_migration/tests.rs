@@ -334,7 +334,8 @@ impl Fixture {
     }
     fn seed(&self) {
         fs::create_dir_all(self.locations.old_config.join("tree-order")).unwrap();
-        let core = Core::new(19074);
+        // Seed the legacy schema even on Macs that default to persistent identities.
+        let core = Core::new_with_storage_identity_policy(19074, false);
         assert!(core
             .settings_path
             .set(self.locations.old_config.join("settings.json"))
@@ -461,12 +462,10 @@ fn restore_with_explicit_legacy_selection(core: &std::sync::Arc<Core>) {
         assert!(snapshot.workspace_id.is_none());
         assert!(snapshot.nodes.is_empty());
         let recovery = snapshot.startup_recovery.unwrap();
-        let expected = if core.persistent_storage_identity {
-            crate::root_recovery::RecoveryReason::StorageIdentityConfirmationRequired
-        } else {
+        assert_eq!(
+            recovery.reason,
             crate::root_recovery::RecoveryReason::ConfirmationRequired
-        };
-        assert_eq!(recovery.reason, expected);
+        );
         assert!(!recovery.can_retry);
         assert_eq!(fs::read(settings_path).unwrap(), settings);
         // Legacy paths cannot silently reattach after migration. Model explicit
@@ -475,7 +474,7 @@ fn restore_with_explicit_legacy_selection(core: &std::sync::Arc<Core>) {
     }
 }
 fn restore(paths: &ActivePaths, expected: i64) {
-    let core = Core::new(19075);
+    let core = Core::new_with_storage_identity_policy(19075, false);
     assert!(core.settings_path.set(paths.settings.clone()).is_ok());
     assert!(core
         .document_state
@@ -1144,7 +1143,7 @@ fn published_profile_hot_journal_preserves_latest_acknowledged_state() {
     let old = fixture.snapshot();
     let profile = fixture.import();
     let paths = profile.paths.clone();
-    let core = Core::new(19076);
+    let core = Core::new_with_storage_identity_policy(19076, false);
     core.settings_path.set(paths.settings.clone()).unwrap();
     assert!(core
         .document_state

@@ -114,7 +114,12 @@ jobs:
       - run: npm test
       - run: npm run test:storage
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
-      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets
+      - name: Run application tests with a physical temporary directory
+        run: |
+          # Match focused validation. macOS /var is a symlink rejected by storage guards.
+          TMPDIR="$(cd "$RUNNER_TEMP" && pwd -P)"
+          export TMPDIR TMP="$TMPDIR" TEMP="$TMPDIR"
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets
       - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - name: Build WKWebView test application
         run: npm run tauri -- build --debug --features e2e-embedded --no-bundle
