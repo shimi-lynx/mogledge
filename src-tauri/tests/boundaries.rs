@@ -225,7 +225,7 @@ fn refreshing_the_same_root_retains_tabs_and_grants() {
 
 #[cfg(unix)]
 #[test]
-fn root_replacement_is_rejected_then_refresh_opens_the_new_directory() {
+fn root_replacement_requires_explicit_reselection_even_after_refresh() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("knowledge");
     fs::create_dir(&root).unwrap();
@@ -242,7 +242,12 @@ fn root_replacement_is_rejected_then_refresh_opens_the_new_directory() {
     fs::write(root.join("a.html"), "new").unwrap();
     let old = core.workspace.lock().unwrap().dir.clone().unwrap();
     assert!(knowledge::read(&root, &old, "a.html").is_err());
-    let refreshed = core.refresh().unwrap();
+    assert_eq!(
+        core.refresh().err().as_deref(),
+        Some("RegisteredFolderIdentityChanged")
+    );
+    assert_eq!(core.snapshot().workspace_id, snapshot.workspace_id);
+    let refreshed = core.select(&root, false).unwrap();
     assert_ne!(refreshed.workspace_id, snapshot.workspace_id);
     assert!(core.workspace.lock().unwrap().tabs.is_empty());
     let dir = core.workspace.lock().unwrap().dir.clone().unwrap();
