@@ -251,12 +251,16 @@ async function unchangedFrames(before: Awaited<ReturnType<typeof stampFrames>>) 
 }
 
 (ordinaryFixture ? describe : describe.skip)("Native document search", () => {
+  let japanese: boolean;
   let ownedDirectory: string | undefined;
   const mutationDirectories: { path: string; files: string[] }[] = [];
 
   before(async () => {
     const snapshot = await native<Snapshot>("get_knowledge_tree");
     assert.ok(snapshot.rootPath, "Ordinary default fixture must be bootstrapped");
+    const language = await browser.execute(() => document.documentElement.lang);
+    assert.ok(language === "ja" || language === "en");
+    japanese = language === "ja";
     assert.ok(
       toNamespacedPath(realpathSync.native(snapshot.rootPath)) ===
         toNamespacedPath(realpathSync.native(fixture)),
@@ -352,11 +356,17 @@ async function unchangedFrames(before: Awaited<ReturnType<typeof stampFrames>>) 
     await browser.waitUntil(async () => !(await $(".search-results").isExisting()));
     await enterQuery("検索一致なしNativeSentinel");
     await $(".search-empty").waitForExist();
-    assert.match(await $(".search-empty").getText(), /一致する文書がありません/);
+    assert.equal(
+      await $(".search-empty").getText(),
+      japanese ? "一致する文書がありません" : "No matching documents",
+    );
 
     await $(querySelector).setValue("a b c d e f g h i");
     await $(".search-error[role=alert]").waitForExist();
-    assert.match(await $(".search-error[role=alert]").getText(), /8個以内/);
+    assert.equal(
+      await $(".search-error[role=alert]").getText(),
+      japanese ? "検索語は8個以内にしてください" : "Use no more than 8 search terms",
+    );
     const workspaceId = await workspace();
     assert.equal(
       (
@@ -456,7 +466,10 @@ async function unchangedFrames(before: Awaited<ReturnType<typeof stampFrames>>) 
     await browser.waitUntil(
       async () => !(await $('iframe[title="' + renamedPath + '"]').isExisting()),
     );
-    assert.match(await $(".document-pane.active .document-empty").getText(), /削除|移動/);
+    assert.match(
+      await $(".document-pane.active .document-empty").getText(),
+      japanese ? /^HTMLが削除または移動されました/ : /^The HTML file was deleted or moved/,
+    );
   });
 
   it("refocuses the current Native search without clearing its query or repeating the search", async () => {
@@ -530,7 +543,9 @@ async function unchangedFrames(before: Awaited<ReturnType<typeof stampFrames>>) 
     await ready();
     // Native index completion can precede the shell's structure notification.
     // Observe the new tree entry and completion of its resulting document load.
-    await $('button[aria-label="ファイル"]').click();
+    const files = $('button[aria-controls="knowledge-files"]');
+    assert.equal(await files.getAttribute("aria-label"), japanese ? "ファイル" : "Files");
+    await files.click();
     for (const folder of [rootName, source]) {
       const row = $('div[data-path="' + folder + '"]');
       await row.waitForExist();

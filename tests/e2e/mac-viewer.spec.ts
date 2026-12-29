@@ -52,18 +52,23 @@ async function select(path: string) {
   );
   if (reused) {
     const previous = await $(".document-pane.active iframe").getAttribute("src");
-    await activeTabAction("状態をリセットして再読み込み");
+    await activeTabAction("状態をリセットして再読み込み", "Reset state and reload");
     await browser.waitUntil(
       async () => (await $(".document-pane.active iframe").getAttribute("src")) !== previous,
     );
   }
 }
 
-async function activeTabAction(label: string) {
+let japanese: boolean;
+async function activeTabAction(ja: string, en: string) {
   const panel = await $(".document-pane.active").getAttribute("id");
   assert.ok(panel);
   await $('button[role="tab"][aria-controls="' + panel + '"]').click({ button: "right" });
-  await $('button[role="menuitem"]=' + label).click();
+  // Keyboard shortcuts are separate from the visible action label.
+  const label = japanese ? ja : en;
+  await $(
+    `//button[@role="menuitem"][span[@class="menu-item-label" and text()="${label}"]]`,
+  ).click();
 }
 
 async function send(action: string, url = "") {
@@ -85,6 +90,9 @@ async function report<T>(name: string) {
 }
 describe("WKWebView opaque sandbox", () => {
   before(async () => {
+    const language = await browser.execute(() => document.documentElement.lang);
+    assert.ok(language === "ja" || language === "en");
+    japanese = language === "ja";
     const { rootPath } = await snapshot();
     assert.ok(rootPath, "WKWebView must bootstrap the disposable fixture");
     assert.ok(lstatSync(root).isDirectory() && !lstatSync(root).isSymbolicLink());
@@ -161,7 +169,7 @@ describe("WKWebView opaque sandbox", () => {
         document.querySelector(".document-pane.active iframe");
       window.__wikiReports = {};
     });
-    await activeTabAction("右の列で開く");
+    await activeTabAction("右の列で開く", "Open in right column");
     await report("ready");
     const rightUrl = await $(".document-pane.active iframe").getAttribute("src");
     assert.notEqual(rightUrl, leftUrl);
@@ -169,7 +177,7 @@ describe("WKWebView opaque sandbox", () => {
       await browser.execute(() => document.querySelectorAll('[role="tablist"]').length),
       2,
     );
-    await activeTabAction("タブを閉じる");
+    await activeTabAction("タブを閉じる", "Close tab");
     await browser.waitUntil(async () =>
       browser.execute(() => document.querySelectorAll('[role="tablist"]').length === 1),
     );
@@ -178,11 +186,11 @@ describe("WKWebView opaque sandbox", () => {
     await browser.execute(() => {
       window.__wikiReports = {};
     });
-    await activeTabAction("閉じたタブを開き直す");
+    await activeTabAction("閉じたタブを開き直す", "Reopen closed tab");
     await report("ready");
     assert.notEqual(await $(".document-pane.active iframe").getAttribute("src"), rightUrl);
     assert.equal((await fetch(rightUrl!)).status, 404);
-    await activeTabAction("タブを閉じる");
+    await activeTabAction("タブを閉じる", "Close tab");
     await browser.waitUntil(async () =>
       browser.execute(() => document.querySelectorAll('[role="tablist"]').length === 1),
     );
@@ -257,6 +265,11 @@ describe("WKWebView opaque sandbox", () => {
     await select("Renamed.html");
     unlinkSync(resolve(root, "Renamed.html"));
     await browser.waitUntil(async () => !(await $(".document-pane.active iframe").isExisting()));
-    assert.match(await $("[role=alert]").getText(), /削除|移動/);
+    assert.equal(
+      await $("[role=alert]").getText(),
+      japanese
+        ? "閲覧中のHTMLが削除または移動されました"
+        : "The open HTML file was deleted or moved",
+    );
   });
 });
