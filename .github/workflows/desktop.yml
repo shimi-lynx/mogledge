@@ -122,6 +122,8 @@ jobs:
           cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets
       - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - name: Build WKWebView test application
-        run: npm run tauri -- build --debug --features e2e-embedded --no-bundle
+        # Only a dedicated QA profile accepts the disposable E2E root.
+        run: |
+          npm run tauri -- build --debug --features e2e-embedded --no-bundle --config '{"identifier":"com.shimilynx.mogledge.macos-e2e"}'
       - name: Native E2E (macOS)
         run: npm run test:e2e

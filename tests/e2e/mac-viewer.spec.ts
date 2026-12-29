@@ -1,6 +1,13 @@
 import { browser, $ } from "@wdio/globals";
 import assert from "node:assert/strict";
-import { writeFileSync, renameSync, unlinkSync, readFileSync } from "node:fs";
+import {
+  writeFileSync,
+  renameSync,
+  unlinkSync,
+  readFileSync,
+  realpathSync,
+  lstatSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { createServer } from "node:http";
 declare global {
@@ -9,20 +16,26 @@ declare global {
   }
 }
 
+const root = resolve(".tools/e2e-knowledge");
+type FixtureSnapshot = {
+  rootPath: string | null;
+  workspaceId: string;
+  viewId: string;
+  revision: number;
+};
+
 async function snapshot() {
   return (await browser.executeAsync((done) => {
     void (
       window as unknown as {
         __TAURI_INTERNALS__: {
-          invoke: (
-            cmd: string,
-          ) => Promise<{ workspaceId: string; viewId: string; revision: number }>;
+          invoke: (cmd: string) => Promise<FixtureSnapshot>;
         };
       }
     ).__TAURI_INTERNALS__
       .invoke("get_knowledge_tree")
       .then(done);
-  })) as { workspaceId: string; viewId: string; revision: number };
+  })) as FixtureSnapshot;
 }
 async function select(path: string) {
   // Fixture checks request a fresh run when a retained tab already exists.
@@ -72,6 +85,10 @@ async function report<T>(name: string) {
 }
 describe("WKWebView opaque sandbox", () => {
   before(async () => {
+    const { rootPath } = await snapshot();
+    assert.ok(rootPath, "WKWebView must bootstrap the disposable fixture");
+    assert.ok(lstatSync(root).isDirectory() && !lstatSync(root).isSymbolicLink());
+    assert.equal(realpathSync.native(rootPath), realpathSync.native(root));
     await browser.execute(() => {
       window.__wikiReports = {};
       window.addEventListener("message", (event) => {
@@ -210,7 +227,6 @@ describe("WKWebView opaque sandbox", () => {
     }
   });
   it("observes assets and HTML create, atomic save, rename and delete", async () => {
-    const root = resolve(".tools/e2e-knowledge");
     const previous = await $(".document-pane.active iframe").getAttribute("src");
     await browser.execute(() => {
       window.__wikiReports = {};

@@ -93,7 +93,10 @@ export const config = {
     await browser.switchToWindow(handles[0]);
     await browser.waitUntil(
       async () =>
-        Boolean(await browser.execute(() => document.querySelector("meta[data-mogledge-csp]"))),
+        browser.execute(() => {
+          const meta = document.querySelector<HTMLMetaElement>("meta[data-mogledge-csp]");
+          return meta?.httpEquiv === "Content-Security-Policy" && !!meta.dataset.mogledgeCsp;
+        }),
       { timeoutMsg: "Native UI must install its document-origin CSP before displaying documents" },
     );
   },
