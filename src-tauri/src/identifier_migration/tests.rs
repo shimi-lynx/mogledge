@@ -353,7 +353,10 @@ impl Fixture {
         .unwrap();
         assert!(core
             .document_state
-            .set(DocumentState::new(self.locations.old_local.join("document-state")).unwrap())
+            .set(
+                DocumentState::legacy_fixture(self.locations.old_local.join("document-state"))
+                    .unwrap()
+            )
             .is_ok());
         // Create the database before registering the root. A shared profile
         // with saved settings and no database must fail closed.
@@ -478,7 +481,7 @@ fn restore(paths: &ActivePaths, expected: i64) {
     assert!(core.settings_path.set(paths.settings.clone()).is_ok());
     assert!(core
         .document_state
-        .set(DocumentState::new(paths.document_state.clone()).unwrap())
+        .set(DocumentState::legacy_fixture(paths.document_state.clone()).unwrap())
         .is_ok());
     restore_with_explicit_legacy_selection(&core);
     core.watcher.lock().unwrap().take();
@@ -1147,7 +1150,7 @@ fn published_profile_hot_journal_preserves_latest_acknowledged_state() {
     core.settings_path.set(paths.settings.clone()).unwrap();
     assert!(core
         .document_state
-        .set(DocumentState::new(paths.document_state.clone()).unwrap())
+        .set(DocumentState::legacy_fixture(paths.document_state.clone()).unwrap())
         .is_ok());
     restore_with_explicit_legacy_selection(&core);
     core.watcher.lock().unwrap().take();

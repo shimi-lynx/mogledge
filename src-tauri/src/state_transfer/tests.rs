@@ -72,7 +72,10 @@ impl Fixture {
         }
     }
     fn session(&self) -> Session {
-        Session::open(&self.profile, &self.root).unwrap()
+        let mut session = Session::open(&self.profile, &self.root).unwrap();
+        session.identity_policy =
+            crate::storage_identity_transition::IdentityPolicy::fixture(false);
+        session
     }
     fn export(&self, session: &mut Session) -> PathBuf {
         let path = self.files.join("export.json");
@@ -1022,4 +1025,26 @@ fn quarantined_v2_target_requires_management_restore_and_preserves_archive() {
         fs::read(f.root.join("target.html")).unwrap(),
         b"synthetic target"
     );
+}
+
+#[test]
+fn persistent_cli_refuses_unconfirmed_legacy_export_without_publishing() {
+    let f = Fixture::new();
+    let mut session = Session::open(&f.profile, &f.root).unwrap();
+    session.identity_policy = crate::storage_identity_transition::IdentityPolicy::fixture(true);
+    let output = f.files.join("export.json");
+    let snapshot = session.snapshot().unwrap().snapshot_id;
+    let error = session
+        .prepare(Command::PrepareExport {
+            document_identity: f.source_id.clone(),
+            snapshot_id: snapshot.clone(),
+            output_path: output.clone(),
+        })
+        .unwrap_err();
+    assert!(session.plans.is_empty());
+    assert_eq!(fs::read_dir(&f.files).unwrap().count(), 0);
+    assert_eq!(error.code, "target_identity_confirmation_required");
+    assert!(!output.exists());
+    assert_eq!(session.snapshot().unwrap().snapshot_id, snapshot);
+    assert_eq!(data(&session, &f.source_id), (f.source, 4));
 }

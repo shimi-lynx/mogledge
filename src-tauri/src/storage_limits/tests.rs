@@ -406,14 +406,16 @@ fn failure_after_first_table_and_row_insert_rolls_back_limits_and_generation() {
 #[test]
 fn total_quota_is_shared_across_roots_and_late_save_uses_current_limits() {
     let mut fixture = Fixture::new();
+    // Enroll both roots while the profile is empty, before writing any data.
+    let second = fixture._temp.path().join("second root");
+    std::fs::create_dir(&second).unwrap();
+    std::fs::write(second.join("日本語.html"), "<p>second</p>").unwrap();
+    fixture.core.select(&second, false).unwrap();
     let token = fixture.token();
     set(&fixture.core, &fixture.request(1, 1)).unwrap();
     fixture
         .write(&token, json!("x".repeat(512 * 1024)))
         .unwrap();
-    let second = fixture._temp.path().join("second root");
-    std::fs::create_dir(&second).unwrap();
-    std::fs::write(second.join("日本語.html"), "<p>second</p>").unwrap();
     let snapshot = fixture.core.select(&second, false).unwrap();
     fixture.core.watcher.lock().unwrap().take();
     fixture.context = Context {

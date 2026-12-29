@@ -189,14 +189,12 @@ impl Core {
     ) -> Result<Snapshot, String> {
         let (probe_path, probe_dir) = knowledge::open_root(path)?;
         let managed = crate::managed_folders::marker_for_dir(&probe_path, &probe_dir)?.is_some();
-        if !managed && !self.persistent_storage_identity {
+        if !managed {
             // Preserve an acknowledged namespace even when DB initialization
             // failed. Reselecting a folder must not bypass startup's scheme hold.
             if let Some(settings) = self.settings_path.get() {
-                if crate::root_recovery::read_settings_value(settings)?
-                    .is_some_and(|value| value.get("knowledgeRootIdentityScheme").is_some())
-                {
-                    return Err("StorageIdentityConfirmationRequired".into());
+                if let Some(value) = crate::root_recovery::read_settings_value(settings)? {
+                    Self::check_identity_scheme(&value, self.persistent_storage_identity)?;
                 }
             }
         }
@@ -549,10 +547,25 @@ impl Core {
             state.snapshot.watch_error = Some("DisplayFolderIdentityChanged".into());
         }
     }
+    fn check_identity_scheme(
+        value: &serde_json::Value,
+        allow_persistent: bool,
+    ) -> Result<(), String> {
+        if let Some(scheme) = value.get("knowledgeRootIdentityScheme") {
+            if !allow_persistent
+                || scheme.as_str() != Some(crate::storage_identity_transition::SCHEME)
+            {
+                return Err("StorageIdentityConfirmationRequired".into());
+            }
+        }
+        Ok(())
+    }
     fn save_settings(&self, root: &Path, dir: &Dir) -> Result<(), String> {
         let path = self.settings_path.get().ok_or("StorageUnavailable")?;
         let mut value = crate::root_recovery::read_settings_value(path)?
             .unwrap_or_else(|| serde_json::json!({}));
+        // Recheck the actual input to this write, including managed folder selection.
+        Self::check_identity_scheme(&value, true)?;
         let map = value.as_object_mut().ok_or("StorageCorrupt")?;
         map.insert("knowledgeRoot".into(), serde_json::json!(root));
         map.insert(

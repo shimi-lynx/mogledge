@@ -33,6 +33,9 @@ impl Fixture {
         Self::new_with_layout(false)
     }
     fn new_with_layout(migrated: bool) -> Self {
+        Self::with_policy(migrated, crate::storage_identity_transition::enabled())
+    }
+    fn with_policy(migrated: bool, persistent: bool) -> Self {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("root");
         let files = temp.path().join("files");
@@ -41,17 +44,17 @@ impl Fixture {
         for name in ["source.html", "target.html", "other.html"] {
             fs::write(root.join(name), b"<p>synthetic</p>").unwrap();
         }
-        let core = Core::new(19971);
+        let core = Core::new_with_storage_identity_policy(19971, persistent);
         let profile = temp.path().join("profile");
         let state_directory = if migrated {
             profile.join("identifier-migration-v1/document-state")
         } else {
             profile.join("document-state")
         };
-        core.document_state
-            .set(DocumentState::new_in_profile(state_directory, profile).unwrap())
-            .ok()
-            .unwrap();
+        let mut store = DocumentState::new_in_profile(state_directory, profile).unwrap();
+        store.identity_policy =
+            crate::storage_identity_transition::IdentityPolicy::fixture(persistent);
+        core.document_state.set(store).ok().unwrap();
         let snapshot = core.select(&root, false).unwrap();
         let context = Context {
             workspace_id: snapshot.workspace_id.unwrap(),
@@ -663,7 +666,7 @@ fn verify_after_restart_is_current_value_match_not_operation_proof() {
 
 #[test]
 fn v2_quarantined_target_is_held_without_changing_archive_or_tombstone() {
-    let f = Fixture::new();
+    let f = Fixture::with_policy(false, false);
     let input = f.export();
     let id = f.id("target.html");
     f.core.document_state.get().unwrap().transfer_connection(|c,_| {
@@ -921,8 +924,42 @@ fn transfer_ipc_is_local_main_only_and_request_never_accepts_portable_paths() {
 }
 
 #[test]
+fn persistent_replacement_requires_confirmation_before_transfer() {
+    let f = Fixture::with_policy(false, true);
+    let input = f.export();
+    let old = f.id("target.html");
+    drop(f.core.watcher.lock().unwrap().take());
+    fs::rename(f.root.join("target.html"), f.root.join("previous.html")).unwrap();
+    fs::write(f.root.join("target.html"), b"replacement").unwrap();
+    let new = f.id("target.html");
+    assert_ne!(old, new);
+    let error = prepare(
+        &f.core,
+        PrepareRequest {
+            context: f.context.clone(),
+            relative_path: "target.html".into(),
+            file_id: f.select(FileKind::Import, &input),
+            backup_file_id: None,
+            active_tab_ids: vec![f.active.clone()],
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "target_identity_confirmation_required");
+    f.core
+        .document_state
+        .get()
+        .unwrap()
+        .transfer_connection(|c, _| {
+            assert_eq!(record(c, &old)?.unwrap().revision, 1);
+            assert!(record(c, &new)?.is_none());
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
 fn same_path_replacement_revokes_old_view_without_auto_reloading_another_identity() {
-    let f = Fixture::new();
+    let f = Fixture::with_policy(false, false);
     let input = f.export();
     let old_identity = f.id("target.html");
     // No watcher event ordering in this synthetic identity-only scenario.

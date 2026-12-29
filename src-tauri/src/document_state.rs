@@ -142,6 +142,7 @@ impl StateError {
 }
 
 pub struct DocumentState {
+    pub(crate) identity_policy: crate::storage_identity_transition::IdentityPolicy,
     directory: PathBuf,
     profile: PathBuf,
     connection: Mutex<Connection>,
@@ -395,6 +396,13 @@ impl DocumentState {
         Ok(())
     }
 
+    #[cfg(test)]
+    pub(crate) fn legacy_fixture(directory: PathBuf) -> Result<Self, StateError> {
+        let mut store = Self::new(directory)?;
+        store.identity_policy = crate::storage_identity_transition::IdentityPolicy::fixture(false);
+        Ok(store)
+    }
+
     pub fn new(directory: PathBuf) -> Result<Self, StateError> {
         let profile = directory
             .parent()
@@ -527,6 +535,7 @@ impl DocumentState {
         knowledge::RootReferenceGuard::open(&profile, &management_profile)
             .map_err(|_| StateError::Unavailable)?;
         Ok(Self {
+            identity_policy: crate::storage_identity_transition::IdentityPolicy::PLATFORM,
             directory,
             profile,
             connection: Mutex::new(connection),
@@ -603,12 +612,10 @@ impl DocumentState {
             .lock()
             .map_err(|_| StateError::Unavailable)?
             .contains(identity)
-            && !crate::storage_identity_transition::document_confirmed(
-                &transaction,
-                root_identity,
-                identity,
-            )
-            .map_err(recovery_error)?
+            && !self
+                .identity_policy
+                .document_confirmed(&transaction, root_identity, identity)
+                .map_err(recovery_error)?
         {
             return Err(StateError::IdentityConfirmationRequired);
         }
@@ -807,12 +814,10 @@ pub fn recovery(
     {
         return Err("Revoked".into());
     }
-    if !crate::storage_identity_transition::document_confirmed(
-        &transaction,
-        &root_identity,
-        &identity,
-    )
-    .map_err(|error| recovery_error(error).code())?
+    if !store
+        .identity_policy
+        .document_confirmed(&transaction, &root_identity, &identity)
+        .map_err(|error| recovery_error(error).code())?
     {
         return Err("StorageIdentityConfirmationRequired".into());
     }
@@ -1034,7 +1039,7 @@ mod tests {
             serde_json::from_value(json!({"version":1,"op":"write","key":"app","value":saved}))
                 .unwrap();
         {
-            let store = DocumentState::new(state.path().to_owned()).unwrap();
+            let store = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
             store
                 .apply(root.path(), "old-root", "app.html", &old_id, write)
                 .unwrap();
@@ -1042,7 +1047,7 @@ mod tests {
         let database = state.path().join("state.sqlite");
         let before_bytes = fs::read(&database).unwrap();
         {
-            let store = DocumentState::new(state.path().to_owned()).unwrap();
+            let store = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
             let read =
                 serde_json::from_value(json!({"version":1,"op":"read","key":"app"})).unwrap();
             let missing = store
@@ -1088,7 +1093,7 @@ mod tests {
         let id = document(before_root, before_file).unwrap();
         let saved = json!({"schemaVersion":1,"data":{"input":"after reboot"}});
         {
-            let store = DocumentState::new(state.path().to_owned()).unwrap();
+            let store = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
             let write =
                 serde_json::from_value(json!({"version":1,"op":"write","key":"app","value":saved}))
                     .unwrap();
@@ -1102,7 +1107,7 @@ mod tests {
                 )
                 .unwrap();
         }
-        let store = DocumentState::new(state.path().to_owned()).unwrap();
+        let store = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
         let after_root = MountedObject {
             device: 42,
             ..before_root
@@ -1175,7 +1180,7 @@ mod tests {
         let root_id = format!("{:064x}", 3);
         let operation = format!("{:064x}", 1);
         {
-            let store = DocumentState::new(state.path().to_owned()).unwrap();
+            let store = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
             let mut connection = store.connection.lock().unwrap();
             recovery_store::upgrade(&mut connection, || Ok(())).unwrap();
             connection
@@ -1189,7 +1194,7 @@ mod tests {
                 )
                 .unwrap();
         }
-        let store = DocumentState::new(state.path().to_owned()).unwrap();
+        let store = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
         for (op, value) in [("read", None), ("write", Some(json!(7))), ("delete", None)] {
             let request =
                 serde_json::from_value(json!({"version":1,"op":op,"key":"app","value":value}))
@@ -1220,7 +1225,7 @@ mod tests {
     fn sqlite_full_preserves_value_revision_and_quota_after_failed_large_write() {
         let state = tempfile::tempdir().unwrap();
         let root = tempfile::tempdir().unwrap();
-        let store = DocumentState::new(state.path().to_owned()).unwrap();
+        let store = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
         let apply = |op: &str, value: Option<Value>| {
             store.apply(
                 root.path(),
@@ -1268,7 +1273,7 @@ mod tests {
         assert_eq!(after.revision, before.revision);
         assert_eq!(quota(), before_quota);
         drop(store);
-        let reopened = DocumentState::new(state.path().to_owned()).unwrap();
+        let reopened = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
         let request =
             serde_json::from_value(json!({"version":1,"op":"read","key":"sample"})).unwrap();
         let after_restart = reopened
@@ -1284,7 +1289,7 @@ mod tests {
 fn failed_precommit_response_preparation_preserves_value_revision_and_quota() {
     let state = tempfile::tempdir().unwrap();
     let root = tempfile::tempdir().unwrap();
-    let store = DocumentState::new(state.path().to_owned()).unwrap();
+    let store = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
     let saved = store
         .apply(
             root.path(),
@@ -1344,7 +1349,7 @@ fn failed_precommit_response_preparation_preserves_value_revision_and_quota() {
 fn intrinsic_sqlite_row_capacity_failure_is_typed_and_rolls_back() {
     let state = tempfile::tempdir().unwrap();
     let root = tempfile::tempdir().unwrap();
-    let store = DocumentState::new(state.path().to_owned()).unwrap();
+    let store = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
     let id = "a".repeat(64);
     let root_id = "b".repeat(64);
     let saved = store

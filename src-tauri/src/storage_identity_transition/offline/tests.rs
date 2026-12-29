@@ -844,15 +844,22 @@ fn failed_settings_replace_keeps_staging_and_repairs_after_cli_restart() {
 
 #[test]
 fn invalid_or_unreadable_settings_cannot_bypass_hold_without_database() {
+    for persistent in [false, true] {
+        check_invalid_settings(persistent);
+    }
+}
+
+fn check_invalid_settings(persistent: bool) {
     for bad in [
         b"not json".to_vec(),
         vec![b' '; 1024 * 1024 + 1],
         br#"{"knowledgeRootIdentityScheme":"unknown"}"#.to_vec(),
+        br#"{"knowledgeRootIdentityScheme":null}"#.to_vec(),
     ] {
         let fixture = Fixture::new();
         let settings = fixture.config.join("settings.json");
         fs::write(&settings, &bad).unwrap();
-        let core = Core::new(0);
+        let core = Core::new_with_storage_identity_policy(0, persistent);
         core.settings_path.set(settings.clone()).unwrap();
         assert!(core.select(&fixture.root, true).is_err());
         assert_eq!(fs::read(&settings).unwrap(), bad);
@@ -862,7 +869,7 @@ fn invalid_or_unreadable_settings_cannot_bypass_hold_without_database() {
     let settings = fixture.config.join("settings.json");
     fs::remove_file(&settings).unwrap();
     fs::create_dir(&settings).unwrap();
-    let core = Core::new(0);
+    let core = Core::new_with_storage_identity_policy(0, persistent);
     core.settings_path.set(settings.clone()).unwrap();
     assert!(core.select(&fixture.root, true).is_err());
     assert!(settings.is_dir());
@@ -1050,4 +1057,21 @@ fn session_sidecar_is_sealed_and_backed_up_without_weakening_closed_filename_val
     )
     .unwrap();
     assert!(config_files(&session.config).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn persistent_selection_never_follows_a_settings_symlink() {
+    let fixture = Fixture::new();
+    let settings = fixture.config.join("settings.json");
+    let other = fixture.config.join("other.json");
+    fs::rename(&settings, &other).unwrap();
+    std::os::unix::fs::symlink(&other, &settings).unwrap();
+    let original = fs::read(&other).unwrap();
+    let core = Core::new_with_storage_identity_policy(0, true);
+    core.settings_path.set(settings.clone()).unwrap();
+    assert!(core.select(&fixture.root, true).is_err());
+    assert!(core.workspace.lock().unwrap().root.is_none());
+    assert_eq!(fs::read_link(&settings).unwrap(), other);
+    assert_eq!(fs::read(&other).unwrap(), original);
 }
