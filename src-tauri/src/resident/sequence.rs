@@ -19,6 +19,7 @@ pub enum Key {
 pub enum KeyEvent {
     Down(Key),
     Up(Key),
+    #[cfg(any(windows, test))]
     Reset,
 }
 #[derive(Default)]
@@ -69,6 +70,7 @@ impl Sequence {
         let (key, down) = match event {
             KeyEvent::Down(key) => (key, true),
             KeyEvent::Up(key) => (key, false),
+            #[cfg(any(windows, test))]
             KeyEvent::Reset => {
                 *self = Self::default();
                 return false;

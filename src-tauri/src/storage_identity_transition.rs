@@ -181,11 +181,33 @@ pub(crate) fn document_confirmed(
     root: &str,
     document: &str,
 ) -> Result<bool, MigrationError> {
-    if version(connection)? != 3 {
-        return Ok(!enabled());
+    IdentityPolicy::PLATFORM.document_confirmed(connection, root, document)
+}
+
+// Only synthetic profiles can select a policy other than the build default.
+// A v3 database always requires its own confirmation records.
+#[derive(Clone, Copy)]
+pub(crate) struct IdentityPolicy(bool);
+
+impl IdentityPolicy {
+    pub(crate) const PLATFORM: Self = Self(enabled());
+    #[cfg(test)]
+    pub(crate) const fn fixture(persistent: bool) -> Self {
+        Self(persistent)
     }
-    validate_metadata(connection)?;
-    connection.query_row("SELECT EXISTS(SELECT 1 FROM identity_confirmations c JOIN identity_roots r ON r.root=c.root WHERE c.document=?1 AND c.root=?2 AND c.scheme=?3 AND r.scheme=?3)", rusqlite::params![document, root, SCHEME], |r| r.get(0)).map_err(sql)
+
+    pub(crate) fn document_confirmed(
+        self,
+        connection: &Connection,
+        root: &str,
+        document: &str,
+    ) -> Result<bool, MigrationError> {
+        if version(connection)? != 3 {
+            return Ok(!self.0);
+        }
+        validate_metadata(connection)?;
+        connection.query_row("SELECT EXISTS(SELECT 1 FROM identity_confirmations c JOIN identity_roots r ON r.root=c.root WHERE c.document=?1 AND c.root=?2 AND c.scheme=?3 AND r.scheme=?3)", rusqlite::params![document, root, SCHEME], |r| r.get(0)).map_err(sql)
+    }
 }
 
 /// Metadata only: inspection must not deserialize or emit application values.
@@ -290,4 +312,18 @@ pub(crate) fn hash_metadata(
         }
     }
     Ok(())
+}
+
+#[test]
+fn legacy_policy_cannot_bypass_v3_confirmation() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("document-state");
+    drop(crate::document_state::DocumentState::new(dir.clone()).unwrap());
+    let db = Connection::open(dir.join("state.sqlite")).unwrap();
+    let root = "a".repeat(64);
+    assert!(register_empty_root(&db, &root).unwrap());
+    let doc = "b".repeat(64);
+    assert!(!IdentityPolicy::fixture(false)
+        .document_confirmed(&db, &root, &doc)
+        .unwrap());
 }

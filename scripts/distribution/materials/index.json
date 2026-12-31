@@ -1098,39 +1098,39 @@
     "reviewRequired": "The pinned upstream LICENSE.md grants an Apache-2.0 alternative, whose complete terms are retained. Upstream also leaves Apple SDK-derived material redistribution unresolved; package-level provenance and applicable SDK terms still require review.",
     "adoptedReviewSha256": "e4fedc599808955e1c9902e9ca3de6503092b6326ecc2a507a314b8d59fbccf6"
   },
-  "rustix@1.1.5": {
+  "rustix@1.1.6": {
     "name": "rustix",
-    "version": "1.1.5",
+    "version": "1.1.6",
     "declaredLicense": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
-    "crateUrl": "https://static.crates.io/crates/rustix/rustix-1.1.5.crate",
-    "crateChecksum": "891efababe418670775f199f0d233d84843c227a0949a883ce15b37c78d6629d",
+    "crateUrl": "https://static.crates.io/crates/rustix/rustix-1.1.6.crate",
+    "crateChecksum": "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa",
     "repository": "https://github.com/bytecodealliance/rustix",
-    "sourceRevision": "287214b889865d8e1406a0ee71cc409b6f6191c8",
+    "sourceRevision": "4a563ad698b2c20ff848515821023d2265a788d0",
     "sourcePath": "",
     "files": [
       {
-        "path": "rustix@1.1.5/crate/COPYRIGHT",
+        "path": "rustix@1.1.6/crate/COPYRIGHT",
         "sha256": "377c2e7c53250cc5905c0b0532d35973392af16ffb9596a41d99d202cf3617c9",
-        "url": "https://static.crates.io/crates/rustix/rustix-1.1.5.crate",
-        "archivePath": "rustix-1.1.5/COPYRIGHT"
+        "url": "https://static.crates.io/crates/rustix/rustix-1.1.6.crate",
+        "archivePath": "rustix-1.1.6/COPYRIGHT"
       },
       {
-        "path": "rustix@1.1.5/crate/LICENSE-APACHE",
+        "path": "rustix@1.1.6/crate/LICENSE-APACHE",
         "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-        "url": "https://static.crates.io/crates/rustix/rustix-1.1.5.crate",
-        "archivePath": "rustix-1.1.5/LICENSE-APACHE"
+        "url": "https://static.crates.io/crates/rustix/rustix-1.1.6.crate",
+        "archivePath": "rustix-1.1.6/LICENSE-APACHE"
       },
       {
-        "path": "rustix@1.1.5/crate/LICENSE-Apache-2.0_WITH_LLVM-exception",
+        "path": "rustix@1.1.6/crate/LICENSE-Apache-2.0_WITH_LLVM-exception",
         "sha256": "268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5",
-        "url": "https://static.crates.io/crates/rustix/rustix-1.1.5.crate",
-        "archivePath": "rustix-1.1.5/LICENSE-Apache-2.0_WITH_LLVM-exception"
+        "url": "https://static.crates.io/crates/rustix/rustix-1.1.6.crate",
+        "archivePath": "rustix-1.1.6/LICENSE-Apache-2.0_WITH_LLVM-exception"
       },
       {
-        "path": "rustix@1.1.5/crate/LICENSE-MIT",
+        "path": "rustix@1.1.6/crate/LICENSE-MIT",
         "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
-        "url": "https://static.crates.io/crates/rustix/rustix-1.1.5.crate",
-        "archivePath": "rustix-1.1.5/LICENSE-MIT"
+        "url": "https://static.crates.io/crates/rustix/rustix-1.1.6.crate",
+        "archivePath": "rustix-1.1.6/LICENSE-MIT"
       }
     ]
   },

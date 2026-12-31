@@ -20,6 +20,16 @@ fn configured_core(profile: &Path, port: u16, persistent: bool) -> Arc<Core> {
     core
 }
 
+// Legacy settings alone never enroll a folder or authorize a recovery retry.
+fn assert_unregistered(core: &Arc<Core>) {
+    let snapshot = core.snapshot();
+    assert!(snapshot.workspace_id.is_none());
+    assert!(snapshot.root_path.is_none());
+    assert!(snapshot.nodes.is_empty());
+    assert!(snapshot.startup_recovery.is_none());
+    assert!(core.retry_saved_root(&snapshot.view_id).is_err());
+}
+
 struct Fixture {
     temporary: tempfile::TempDir,
     root: std::path::PathBuf,
@@ -168,8 +178,7 @@ fn parent_child_display_switch_keeps_registered_root_and_live_save_destination()
         let restarted = configured_core(&fixture.profile, 19161, persistent);
         restarted.restore().unwrap();
         // Legacy physical-format fixtures require explicit registration now.
-        assert!(restarted.snapshot().workspace_id.is_none());
-        assert!(restarted.snapshot().startup_recovery.is_some());
+        assert_unregistered(&restarted);
         // Continue the lower-level legacy display/storage checks with an
         // explicitly selected fixture; production UI exposes no free root picker.
         restarted.select(&fixture.root, false).unwrap();
@@ -590,8 +599,7 @@ fn changed_saved_display_identity_restores_registered_root_without_rebinding_or_
     let restarted = configured_core(&fixture.profile, 19161, true);
     restarted.restore().unwrap();
     // Legacy physical-format fixtures require explicit registration now.
-    assert!(restarted.snapshot().workspace_id.is_none());
-    assert!(restarted.snapshot().startup_recovery.is_some());
+    assert_unregistered(&restarted);
     // Continue the lower-level legacy display/storage checks with an
     // explicitly selected fixture; production UI exposes no free root picker.
     restarted.select(&fixture.root, false).unwrap();
@@ -660,8 +668,7 @@ fn changed_registered_root_identity_never_restores_by_path_alone() {
     fs::write(&settings_path, &before).unwrap();
     let restarted = configured_core(&fixture.profile, 19161, true);
     restarted.restore().unwrap();
-    assert!(restarted.snapshot().root_path.is_none());
-    assert!(restarted.snapshot().startup_recovery.is_some());
+    assert_unregistered(&restarted);
     assert_eq!(fs::read(settings_path).unwrap(), before);
     assert_eq!(fs::read(fixture.database()).unwrap(), database_bytes);
 }
@@ -800,8 +807,7 @@ fn a_missing_database_after_registration_is_never_recreated_as_empty_state() {
             .unwrap();
         restarted.restore().unwrap();
         // Legacy physical-format fixtures require explicit registration now.
-        assert!(restarted.snapshot().workspace_id.is_none());
-        assert!(restarted.snapshot().startup_recovery.is_some());
+        assert_unregistered(&restarted);
         // Continue the lower-level legacy display/storage checks with an
         // explicitly selected fixture; production UI exposes no free root picker.
         restarted.select(&fixture.root, false).unwrap();
@@ -1084,8 +1090,7 @@ fn separate_config_preferences_allow_first_storage_and_preserve_saved_values_on_
         if restart {
             core.restore().unwrap();
             // Legacy physical-format fixtures require explicit registration now.
-            assert!(core.snapshot().workspace_id.is_none());
-            assert!(core.snapshot().startup_recovery.is_some());
+            assert_unregistered(&core);
             // Continue the lower-level legacy display/storage checks with an
             // explicitly selected fixture; production UI exposes no free root picker.
             core.select(&fixture.root, false).unwrap();

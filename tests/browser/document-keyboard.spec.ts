@@ -417,7 +417,7 @@ test("opaque document keyboard defers to HTML cancellation and preserves editing
   expect(
     await plain.evaluate(() => {
       try {
-        void parent.document.body;
+        parent.document.querySelector("body");
         return false;
       } catch {
         return true;

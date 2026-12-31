@@ -334,12 +334,8 @@ impl Fixture {
     }
     fn seed(&self) {
         fs::create_dir_all(self.locations.old_config.join("tree-order")).unwrap();
-        fs::write(
-            self.locations.old_config.join("settings.json"),
-            serde_json::to_vec(&json!({"knowledgeRoot":self.knowledge})).unwrap(),
-        )
-        .unwrap();
-        let core = Core::new(19074);
+        // Seed the legacy schema even on Macs that default to persistent identities.
+        let core = Core::new_with_storage_identity_policy(19074, false);
         assert!(core
             .settings_path
             .set(self.locations.old_config.join("settings.json"))
@@ -357,8 +353,18 @@ impl Fixture {
         .unwrap();
         assert!(core
             .document_state
-            .set(DocumentState::new(self.locations.old_local.join("document-state")).unwrap())
+            .set(
+                DocumentState::legacy_fixture(self.locations.old_local.join("document-state"))
+                    .unwrap()
+            )
             .is_ok());
+        // Create the database before registering the root. A shared profile
+        // with saved settings and no database must fail closed.
+        fs::write(
+            self.locations.old_config.join("settings.json"),
+            serde_json::to_vec(&json!({"knowledgeRoot":self.knowledge})).unwrap(),
+        )
+        .unwrap();
         core.select(&self.knowledge, false).unwrap();
         core.watcher.lock().unwrap().take();
         let token = token(&core);
@@ -446,6 +452,14 @@ fn restore_with_explicit_legacy_selection(core: &std::sync::Arc<Core>) {
     )
     .unwrap();
     core.restore().unwrap();
+    // Unregistered settings stay detached at startup. Exercise the legacy
+    // recovery policy explicitly before the simulated user selection.
+    assert!(core.snapshot().workspace_id.is_none());
+    assert!(core.snapshot().startup_recovery.is_none());
+    {
+        let _gate = core.gate.lock().unwrap();
+        core.restore_root_locked(saved.clone());
+    }
     if saved.identity.is_none() {
         let snapshot = core.snapshot();
         assert!(snapshot.workspace_id.is_none());
@@ -463,11 +477,11 @@ fn restore_with_explicit_legacy_selection(core: &std::sync::Arc<Core>) {
     }
 }
 fn restore(paths: &ActivePaths, expected: i64) {
-    let core = Core::new(19075);
+    let core = Core::new_with_storage_identity_policy(19075, false);
     assert!(core.settings_path.set(paths.settings.clone()).is_ok());
     assert!(core
         .document_state
-        .set(DocumentState::new(paths.document_state.clone()).unwrap())
+        .set(DocumentState::legacy_fixture(paths.document_state.clone()).unwrap())
         .is_ok());
     restore_with_explicit_legacy_selection(&core);
     core.watcher.lock().unwrap().take();
@@ -1132,11 +1146,11 @@ fn published_profile_hot_journal_preserves_latest_acknowledged_state() {
     let old = fixture.snapshot();
     let profile = fixture.import();
     let paths = profile.paths.clone();
-    let core = Core::new(19076);
+    let core = Core::new_with_storage_identity_policy(19076, false);
     core.settings_path.set(paths.settings.clone()).unwrap();
     assert!(core
         .document_state
-        .set(DocumentState::new(paths.document_state.clone()).unwrap())
+        .set(DocumentState::legacy_fixture(paths.document_state.clone()).unwrap())
         .is_ok());
     restore_with_explicit_legacy_selection(&core);
     core.watcher.lock().unwrap().take();

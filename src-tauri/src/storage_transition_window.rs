@@ -185,6 +185,6 @@ pub(crate) fn run() {
             .build()?;
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(crate::app_context())
         .expect("Unable to run storage transition confirmation");
 }

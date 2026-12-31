@@ -20,9 +20,9 @@ impl Fixture {
         let profile = temp.path().join("profile");
         fs::create_dir(&root).unwrap();
         fs::write(root.join("入力.html"), "<input value='original'>").unwrap();
-        let core = Core::new(19471);
+        let core = Core::new_with_storage_identity_policy(19471, false);
         core.document_state
-            .set(DocumentState::new(profile.join("document-state")).unwrap())
+            .set(DocumentState::legacy_fixture(profile.join("document-state")).unwrap())
             .ok()
             .unwrap();
         let snapshot = core.select(&root, false).unwrap();
@@ -587,9 +587,9 @@ fn quarantine_restore_restart_retains_html_and_blocks_old_and_new_tokens() {
         verify(&f.core, &f.context, &id).unwrap()["status"],
         "completed"
     );
-    let new = Core::new(19472);
+    let new = Core::new_with_storage_identity_policy(19472, false);
     new.document_state
-        .set(DocumentState::new(f.profile.join("document-state")).unwrap())
+        .set(DocumentState::legacy_fixture(f.profile.join("document-state")).unwrap())
         .ok()
         .unwrap();
     let snapshot = new.select(&f.root, false).unwrap();

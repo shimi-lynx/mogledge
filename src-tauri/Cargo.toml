@@ -1,6 +1,6 @@
 [package]
 name = "mogledge"
-version = "0.10.3"
+version = "0.10.4"
 description = "Sandboxed local HTML knowledge viewer"
 edition = "2021"
 default-run = "mogledge"
@@ -19,7 +19,7 @@ json-patch = "4"
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-dialog = "2"
-tauri-plugin-updater = { version = "=2.13.3", optional = true }
+tauri-plugin-updater = { version = "=2.14.1", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 axum = "0.8"

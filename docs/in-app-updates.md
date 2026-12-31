@@ -33,11 +33,11 @@ Disabled builds and failure messages offer **Open official releases** and **Open
 
 Use [manual Mac update and recovery](update-guide.md#manual-mac-update-and-recovery) when in-app updating is unavailable. A valid updater signature does not establish OS trust, writable installation storage or successful application replacement. The installed old app uses its own updater code until it has been replaced; guidance added in a newer release cannot repair its first update attempt. A manual replacement may therefore be needed once.
 
-The locked `tauri-plugin-updater` 2.13.3 already includes the macOS bundle-retention/restoration fixes released in [2.13.2](https://github.com/tauri-apps/plugins-workspace/releases/tag/updater-v2.13.2) through [upstream PR #3578](https://github.com/tauri-apps/plugins-workspace/pull/3578). This guidance change does not update dependencies or establish the cause or resolution of a reported Apple Silicon failure. Actual Mac replacement, saved-data restoration and restart remain device QA; browser/API fixtures do not establish those results.
+The locked `tauri-plugin-updater` 2.14.1 already includes the macOS bundle-retention/restoration fixes released in [2.13.2](https://github.com/tauri-apps/plugins-workspace/releases/tag/updater-v2.13.2) through [upstream PR #3578](https://github.com/tauri-apps/plugins-workspace/pull/3578). This upgrade does not establish the cause or resolution of a reported Apple Silicon failure. Actual Mac replacement, saved-data restoration and restart remain device QA; browser/API fixtures do not establish those results.
 
 ## Distribution enrolment and security
 
-The Rust feature `distribution-updater` is deliberately absent from default features. Its dependency is pinned to official `tauri-plugin-updater` 2.13.3. No JavaScript updater or process plugin is installed. Only the five application-specific update controls in the local `main` capability can control it. A sixth application command opens the two fixed help destinations without controlling updates. All six commands also reject a non-main host. No updater permissions, endpoints, artifact handles, arbitrary URLs, installer arguments or relaunch commands are exposed to user HTML or the storage-transition window.
+The Rust feature `distribution-updater` is deliberately absent from default features. Its dependency is pinned to official `tauri-plugin-updater` 2.14.1. No JavaScript updater or process plugin is installed. Only the five application-specific update controls in the local `main` capability can control it. A sixth application command opens the two fixed help destinations without controlling updates. All six commands also reject a non-main host. No updater permissions, endpoints, artifact handles, arbitrary URLs, installer arguments or relaunch commands are exposed to user HTML or the storage-transition window.
 
 Even when the feature is selected, debug/e2e builds remain disabled. A release build also requires:
 
@@ -73,7 +73,7 @@ The updater signature authenticates downloaded bytes using the configured public
 
 The static feed must provide a real SemVer version, optional notes/date, and each supported `OS-ARCH` platform's real HTTPS artifact URL and **contents** of its generated `.sig` file. The signed version must match the announced version. No-update dynamic responses use HTTP 204. Never point a production build at test `.invalid` URLs, mock signatures or fixture keys. A private GitHub Release is not a usable anonymous client feed; choose an accessible distribution service without embedding account tokens in the app.
 
-See the [official Tauri updater guide](https://v2.tauri.app/plugin/updater/) and [pinned plugin API](https://docs.rs/tauri-plugin-updater/2.13.3/tauri_plugin_updater/struct.Update.html).
+See the [official Tauri updater guide](https://v2.tauri.app/plugin/updater/) and [pinned plugin API](https://docs.rs/tauri-plugin-updater/2.14.1/tauri_plugin_updater/struct.Update.html).
 
 ## Decisions and approval still required
 

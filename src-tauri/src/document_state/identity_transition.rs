@@ -310,7 +310,7 @@ impl Fixture {
             path: "renamed/app.html".into(),
         };
         let (source_snapshot, generation, database) = {
-            let store = DocumentState::new(state.path().to_owned()).unwrap();
+            let store = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
             store
                 .apply(
                     knowledge.path(),
@@ -347,7 +347,7 @@ impl Fixture {
             generation,
             database,
         };
-        let store = DocumentState::new(state.path().to_owned()).unwrap();
+        let store = DocumentState::legacy_fixture(state.path().to_owned()).unwrap();
         Self {
             state,
             root: knowledge,
@@ -442,7 +442,7 @@ fn confirmed_copy_survives_reopen_preserves_source_and_counts_both_records() {
     )
     .unwrap();
     drop(fixture.store);
-    fixture.store = DocumentState::new(fixture.state.path().to_owned()).unwrap();
+    fixture.store = DocumentState::legacy_fixture(fixture.state.path().to_owned()).unwrap();
     let read = apply_confirmed(
         &fixture.store,
         fixture.root.path(),

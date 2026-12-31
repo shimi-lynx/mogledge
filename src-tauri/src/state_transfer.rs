@@ -139,6 +139,7 @@ enum Action {
     },
 }
 struct Session {
+    identity_policy: crate::storage_identity_transition::IdentityPolicy,
     offline: management::Session,
     // Closing even a rejected input alias must not cancel SQLite's POSIX locks.
     // Field order closes the offline connection before these bounded raw fds.
@@ -158,6 +159,7 @@ impl Session {
             return Err(failure("source_unavailable_hold"));
         }
         Ok(Self {
+            identity_policy: crate::storage_identity_transition::IdentityPolicy::PLATFORM,
             offline,
             input_files: Vec::new(),
             profile: profile_dir,
@@ -226,12 +228,10 @@ impl Session {
             .storage_identity_at(relative)
             .map_err(|_| failure("source_unavailable_hold"))?;
         if root.logical_identity_at(relative).ok().flatten().as_deref() != Some(&id)
-            && !crate::storage_identity_transition::document_confirmed(
-                &self.offline.store.connection,
-                &root.identity,
-                &id,
-            )
-            .map_err(|_| failure("state_corrupt"))?
+            && !self
+                .identity_policy
+                .document_confirmed(&self.offline.store.connection, &root.identity, &id)
+                .map_err(|_| failure("state_corrupt"))?
         {
             return Err(failure("target_identity_confirmation_required"));
         }
@@ -260,6 +260,9 @@ impl Session {
         {
             return Err(failure("source_unavailable_hold"));
         }
+        // Check before preview and before staging plaintext. Publication also
+        // rechecks the identity after the temporary file is flushed.
+        self.target(&path, Some(id))?;
         Ok(path)
     }
     fn portable(
@@ -602,12 +605,10 @@ impl Session {
                 return Err(failure("state_changed"));
             }
             if root.logical_identity_at(path).ok().flatten().as_deref() != Some(id)
-                && !crate::storage_identity_transition::document_confirmed(
-                    &transaction,
-                    &root.identity,
-                    id,
-                )
-                .map_err(|_| failure("state_corrupt"))?
+                && !self
+                    .identity_policy
+                    .document_confirmed(&transaction, &root.identity, id)
+                    .map_err(|_| failure("state_corrupt"))?
             {
                 return Err(failure("target_identity_confirmation_required"));
             }
