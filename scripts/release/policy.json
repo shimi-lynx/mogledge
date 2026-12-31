@@ -79,8 +79,15 @@
     }
   ],
   "publication": {
-    "enabled": false,
+    "enabled": true,
     "tag": "v0.10.4",
-    "notes": "Update Vite+ to 1.12.0 and refresh affected Rust dependencies including JSON parsing, URL handling and updater archives. The bundled SQLite advisory RUSTSEC-2026-0459 remains open. Existing-device updater and Apple Silicon restart acceptance remain incomplete. Windows binaries are not Authenticode-signed. macOS uses ad-hoc signing without Developer ID or notarization. Updater signatures are separate from OS trust."
+    "notes": "Update Vite+ to 1.12.0 and refresh affected Rust dependencies including JSON parsing, URL handling and updater archives. The bundled SQLite advisory RUSTSEC-2026-0459 remains open. Existing-device updater and Apple Silicon restart acceptance remain incomplete. Windows binaries are not Authenticode-signed. macOS uses ad-hoc signing without Developer ID or notarization. Updater signatures are separate from OS trust.",
+    "verification_run_id": 52913252834,
+    "verification_tooling_sha": "73f551ef279db5a107b9a3e5955ab7c03c1aa160",
+    "artifact_id": 18309170661,
+    "artifact_size": 149418599,
+    "artifact_sha256": "9722ec32cf0558360bc3b6deb4036657d8d9b44451d7ff75f3a67aaa97e8d0db",
+    "artifact_name": "production-verified-0.10.4-52913252834-1",
+    "expires_at": "2027-01-03T06:07:29Z"
   }
 }
