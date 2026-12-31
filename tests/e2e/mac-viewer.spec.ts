@@ -63,7 +63,33 @@ let japanese: boolean;
 async function activeTabAction(ja: string, en: string) {
   const panel = await $(".document-pane.active").getAttribute("id");
   assert.ok(panel);
-  await $('button[role="tab"][aria-controls="' + panel + '"]').click({ button: "right" });
+  const tab = $('button[role="tab"][aria-controls="' + panel + '"]');
+  await tab.waitForDisplayed();
+  await tab.click({ button: "right" });
+  // The embedded driver sends mouse down/up for button 2 without contextmenu.
+  // Exercise the tab's DOM handler at its actual hit target in WKWebView.
+  const opened = await browser.execute((id) => {
+    const button = document.querySelector<HTMLButtonElement>(
+      'button[role="tab"][aria-controls="' + CSS.escape(id) + '"]',
+    );
+    if (!button || button.disabled || button.getAttribute("aria-selected") !== "true") return false;
+    const rect = button.getBoundingClientRect();
+    const clientX = rect.left + rect.width / 2;
+    const clientY = rect.top + rect.height / 2;
+    const target = document.elementFromPoint(clientX, clientY);
+    if (!target || !button.contains(target)) return false;
+    return !target.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+        clientX,
+        clientY,
+      }),
+    );
+  }, panel);
+  assert.ok(opened, "The active tab must handle the context menu event");
+  await $('.tab-context-menu[role="menu"]').waitForDisplayed();
   // Keyboard shortcuts are separate from the visible action label.
   const label = japanese ? ja : en;
   await $(
