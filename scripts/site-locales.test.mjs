@@ -57,13 +57,32 @@ test("visible language choices identify the current page and link to both versio
   }
 });
 
-test("both pages use the same current downloads and shared CSS, script and favicons", () => {
+test("both languages link to the published release and exact platform assets", () => {
+  const releases = "https://github.com/shimi-lynx/mogledge/releases";
+  const version = "0.10.4";
+  const tag = `v${version}`;
+  const source = "de097378f679";
+  const assets = [
+    `Mogledge_${version}_windows-x64_unsigned_updater_${source}-setup.exe`,
+    `Mogledge_${version}_macos-arm64_adhoc_updater_${source}.zip`,
+    `Mogledge_${version}_macos-x64_adhoc_updater_${source}.zip`,
+  ];
+  const downloads = assets.map((file) => `${releases}/download/${tag}/${file}`);
+  for (const { document } of pages) {
+    assert.deepEqual(links(document, ".downloads a"), downloads);
+    assert.deepEqual(links(document, 'a[href*="/releases/"]'), [
+      ...downloads,
+      `${releases}/tag/${tag}`,
+    ]);
+    for (const selector of [".download-heading strong", 'a[href="#download"]', ".screenshot-note"])
+      assert.ok(document.querySelector(selector).textContent.includes(version), selector);
+    assert.ok(document.querySelector(".downloads").getAttribute("aria-label").includes(version));
+    assert.match(document.querySelector(".screenshot-note").textContent, /0\.9\.0/);
+  }
+});
+
+test("both pages share CSS, script and favicons", () => {
   const [english, japanese] = pages.map(({ document }) => document);
-  const downloads = links(english, ".downloads a");
-  assert.equal(downloads.length, 3);
-  assert.deepEqual(links(japanese, ".downloads a"), downloads);
-  for (const download of downloads)
-    assert.match(download, /^https:\/\/github\.com\/shimi-lynx\/mogledge\/releases\/download\/v/);
   for (const selector of [
     'link[rel="stylesheet"]',
     'link[rel="icon"]',
